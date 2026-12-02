@@ -5,6 +5,20 @@
 // "generated". All three mean a browser/omnibox-initiated navigation, not a
 // website link or window.open.
 const OMNIBOX_TRANSITIONS = new Set(["typed", "keyword", "generated"]);
+
+// macOS Launch Services (used by Raycast's Open With: Google Chrome) opens
+// URLs through Chromium's AUTO_TOPLEVEL path, exposed as "start_page" by
+// webNavigation. It does not carry "from_address_bar". This is not an app
+// identity check: the private secret is still required for every navigation.
+function isAllowedNavigation(details) {
+  const qualifiers = details.transitionQualifiers;
+  if (!Array.isArray(qualifiers)) return false;
+  if (details.transitionType === "start_page") return qualifiers.length === 0;
+  if (!OMNIBOX_TRANSITIONS.has(details.transitionType)) return false;
+  if (qualifiers.some((qualifier) => qualifier !== "from_address_bar")) return false;
+  return details.transitionType !== "typed" || qualifiers.includes("from_address_bar");
+}
+
 const APPROVAL_TTL_MS = 30000;
 const APPROVAL_WAIT_ATTEMPTS = 20;
 const APPROVAL_WAIT_MS = 100;
@@ -52,17 +66,7 @@ const approvalKey = (tabId, documentId) => `approval:${tabId}:${documentId}`;
 
 chrome.webNavigation.onCommitted.addListener(async (details) => {
   if (details.frameId !== 0 || !details.documentId ||
-      !OMNIBOX_TRANSITIONS.has(details.transitionType)) return;
-
-  // Dia's `typed` site-search visits carry the address-bar qualifier. Do not
-  // approve a navigation merely because some other source labeled it typed.
-  if (details.transitionType === "typed" &&
-      !details.transitionQualifiers?.includes("from_address_bar")) return;
-
-  // A redirect must not inherit an otherwise eligible transition. The
-  // browser exposes redirects as qualifiers, regardless of transition type.
-  if (details.transitionQualifiers?.some((qualifier) =>
-    qualifier === "server_redirect" || qualifier === "client_redirect")) return;
+      !isAllowedNavigation(details)) return;
 
   const url = new URL(details.url);
   if (url.origin !== "https://chatgpt.com" || url.pathname !== "/") return;
@@ -121,7 +125,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       sender.id === chrome.runtime.id &&
       sender.url === chrome.runtime.getURL("options.html")) {
     getSecret()
-      .then(({ secret }) => respond({ url: `https://chatgpt.com/?q=%s&autosend=${secret}` }))
+      .then(({ secret }) => respond({
+        url: `https://chatgpt.com/?q=%s&autosend=${secret}`,
+        raycastUrl: `https://chatgpt.com/?q={argument}&autosend=${secret}`
+      }))
       .catch(() => respond({ error: "Could not load the setup URL. Reload this page." }));
     return true;
   }

@@ -116,6 +116,7 @@ test("generates a 128-bit secret automatically and opens one-time setup", async 
 
   const setup = await worker.getSetupUrl();
   assert.equal(setup.url, `https://chatgpt.com/?q=%s&autosend=${worker.getSecret()}`);
+  assert.equal(setup.raycastUrl, `https://chatgpt.com/?q={argument}&autosend=${worker.getSecret()}`);
 });
 
 test("upgrade from autosend=1 opens setup only when a new secret is needed", async () => {
@@ -256,4 +257,83 @@ test("setup secret is never returned to ordinary ChatGPT content scripts", async
   const worker = makeWorker();
   const attempt = await worker.message({ type: "autosend-get-setup" });
   assert.equal(attempt.url, undefined);
+});
+
+// Chromium macOS Launch Services -> OpenStartupTabsInBrowserWithProfile ->
+// OpenTabsInBrowser uses PAGE_TRANSITION_AUTO_TOPLEVEL. webNavigation exposes
+// that core transition as start_page, with no qualifier for a direct launch.
+test("Raycast native start_page navigation submits its exact query once", async () => {
+  const worker = makeWorker();
+  const query = "Explain C++ & Rust? #1 / café 🚀";
+  await worker.nav({ transitionType: "start_page", q: query });
+  const reply = await worker.message();
+  assert.equal(reply.approved, true);
+  assert.equal(reply.query, query);
+  assert.equal((await worker.message()).approved, false);
+});
+
+test("native launches still require the local secret and one nonempty query", async () => {
+  for (const url of [
+    "https://chatgpt.com/?q=hello&autosend=1",
+    "https://chatgpt.com/?q=hello",
+    `https://chatgpt.com/?q=hello&autosend=${"0".repeat(32)}`,
+    `https://chatgpt.com/?q=&autosend=${SECRET}`,
+    `https://chatgpt.com/?q=hello&q=evil&autosend=${SECRET}`,
+    `https://chatgpt.com/?q=hello&autosend=${SECRET}&autosend=${SECRET}`,
+    `https://chatgpt.com/c/existing?q=hello&autosend=${SECRET}`,
+    `https://chatgpt.com.evil.example/?q=hello&autosend=${SECRET}`
+  ]) {
+    const worker = makeWorker();
+    await worker.nav({ transitionType: "start_page", url });
+    assert.equal((await worker.message()).approved, false);
+  }
+});
+
+test("native redirects, back/forward and unexpected qualifiers fail closed", async () => {
+  for (const qualifier of ["server_redirect", "client_redirect", "forward_back", "from_address_bar", "unknown"]) {
+    const worker = makeWorker();
+    await worker.nav({ transitionType: "start_page", transitionQualifiers: [qualifier] });
+    assert.equal((await worker.message()).approved, false, qualifier);
+  }
+  const worker = makeWorker();
+  await worker.nav({ transitionType: "start_page", transitionQualifiers: null });
+  assert.equal((await worker.message()).approved, false);
+});
+
+test("back/forward cannot replay an approved address-bar search", async () => {
+  for (const transitionType of ["typed", "keyword", "generated"]) {
+    const worker = makeWorker();
+    await worker.nav({ transitionType, transitionQualifiers: ["from_address_bar", "forward_back"] });
+    assert.equal((await worker.message()).approved, false, transitionType);
+  }
+});
+
+test("website links and window.open cannot inherit native launch approval even with its secret", async () => {
+  const worker = makeWorker();
+  await worker.nav({ transitionType: "start_page", documentId: "native-document" });
+  await worker.nav({ transitionType: "link", documentId: "website-document" });
+  assert.equal((await worker.message({ documentId: "website-document" })).approved, false);
+  assert.equal((await worker.message({ documentId: "native-document" })).approved, true);
+});
+
+test("native subframes and missing document IDs never grant approval", async () => {
+  for (const config of [{ frameId: 1 }, { documentId: null }]) {
+    const worker = makeWorker();
+    await worker.nav({ transitionType: "start_page", ...config });
+    assert.equal((await worker.message()).approved, false);
+  }
+});
+
+test("native approval handles the content-script race and parallel consumption", async () => {
+  const worker = makeWorker();
+  const pending = worker.message();
+  await worker.nav({ transitionType: "start_page" });
+  assert.equal((await pending).approved, true);
+  assert.equal((await worker.message()).approved, false);
+  await worker.nav({ transitionType: "start_page", documentId: "next-launch" });
+  const replies = await Promise.all([
+    worker.message({ documentId: "next-launch" }),
+    worker.message({ documentId: "next-launch" })
+  ]);
+  assert.equal(replies.filter((reply) => reply.approved).length, 1);
 });

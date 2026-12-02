@@ -1,87 +1,86 @@
 # ChatGPT Auto-Send for Chrome
 
-This tiny Chrome extension turns a Chrome custom site-search shortcut into:
+Submit prompts from Raycast Quicklinks or Chrome custom site-search shortcuts using your existing signed-in ChatGPT session. The extension waits for the composer, checks that its text matches the authorized query, and submits once without a confirmation popup.
 
-`c` → Space / Tab → type prompt → Enter → **ChatGPT opens a new chat and submits it automatically**
+## Install
 
-## Install in Chrome or Dia
+1. Clone this fork into a permanent folder:
 
-1. Clone or download this repository somewhere you will keep it.
-2. Open `chrome://extensions` or `dia://extensions` or similar.
-3. Turn on **Developer mode** (top right toggle).
-4. Click **Load unpacked** and select the `chrome-chatgpt-autosend` folder.
-5. The extension opens a **Setup** page with your unique site-search URL. Copy it.
+   ```sh
+   git clone https://github.com/ElliotDrel/chrome-chatgpt-autosend.git
+   ```
 
-The extension generates and saves a cryptographically random 128-bit secret
-automatically. You never need to edit a file or approve individual searches.
-You can reopen Setup at any time from the extension's **Details → Extension
-options** page.
+   Or download and extract [the ZIP](https://github.com/ElliotDrel/chrome-chatgpt-autosend/archive/refs/heads/main.zip).
+2. In the Chrome profile where you are signed in to ChatGPT, open `chrome://extensions`.
+3. Turn on **Developer mode**, click **Load unpacked**, and select the `chrome-chatgpt-autosend` folder containing `manifest.json`.
+4. Setup opens automatically with separate **Raycast Quicklink** and **site-search** URLs. Both contain a cryptographically random 128-bit secret generated for this installation. No source editing or API key is required.
 
-After updating an existing installation, click **Reload** for the extension on
-`chrome://extensions` (or the equivalent page in your browser). **If upgrading
-from version 1.1.0, you must also replace your old site-search URL:**
-`autosend=1` is no longer accepted. Setup will open automatically on the first
-upgrade; you only need to change the shortcut once.
+Reopen Setup through **Details → Extension options**. To update, run `git pull --ff-only` in the extension folder and click **Reload** on `chrome://extensions`. Reloading the same installation preserves its secret. Clearing extension storage or reinstalling generates a new secret; copy both URLs again afterward. Old `autosend=1` URLs are intentionally rejected.
 
-**Version 1.3.1 returns to opening `chatgpt.com/` directly.** If you manually
-changed your site-search URL to `/work` while using 1.3.0, change it back to
-the root URL shown on the extension's Setup page. The forced `/work` navigation
-is preserved separately in the `backup/forced-work-entry-chat-switch` branch.
+## Configure Raycast
 
-## Configure your Chrome site search
+1. In Setup, click **Copy Raycast URL**.
+2. In Raycast, run **Create Quicklink** and enter:
 
-Open:
+   - **Name:** `Ask ChatGPT`
+   - **Link:** the copied URL, keeping `{argument}` literally as written.
+   - **Open With:** `Google Chrome`.
 
-`chrome://settings/searchEngines`
+3. Run **Ask ChatGPT**, enter a prompt, and press Enter. Raycast encodes the argument into the URL. Use the signed-in Chrome profile with this extension installed as the profile that handles external links.
 
-Under **Site search**, click **Add** (or edit an existing entry) with:
+The Link looks like this; `<your-random-secret>` below is an explanatory placeholder. Copy the actual value from Setup:
+
+```text
+https://chatgpt.com/?q={argument}&autosend=<your-random-secret>
+```
+
+Use a direct HTTPS link opened into Chrome by the native application. Do not wrap it in a redirect or a `google-chrome://` URL. Chrome exposes native launches as `start_page` but does not identify the calling app. Other native applications with your secret URL can also launch an authorized prompt.
+
+## Preserve Chrome site search
+
+Open `chrome://settings/searchEngines`. Under **Site search**, add or edit:
 
 - **Name:** `ChatGPT`
 - **Shortcut:** `c`
-- **URL with %s in place of query:** paste the URL copied from Setup.
+- **URL with %s in place of query:** the **site-search** URL copied from Setup, containing `%s` instead of `{argument}`.
 
-It will look like `https://chatgpt.com/?q=%s&autosend=<your-random-secret>`.
+Then type `c` + Space or Tab, your prompt, and Enter. The same workflow continues to work in Dia with its equivalent extension and search settings.
 
-Then use:
+## Authorization and submission
 
-```text
-c what is the fastest way to learn Rust?
-```
-
-Chrome recognizes `c` + Space (or Tab) as the site-search shortcut. When you press Enter, ChatGPT opens and the extension automatically submits the prompt once the composer is ready. This also works when ChatGPT removes the `q` URL parameter after filling its composer.
-
-If the Chat / Work selector appears at the top of the page, the extension checks
-that **Chat** is selected, and switches from **Work** to **Chat** when needed.
-It only submits after verifying Chat is selected. If no selector is present,
-it sends normally; if a selector is present but Chat cannot be confirmed,
-it does not send to avoid accidentally submitting in Work mode.
-
-## Notes
-
-- The extension only auto-sends when `autosend` matches your secret **and**
-  the browser reports an address-bar navigation (`webNavigation` transition
-  type `typed` in Dia, `keyword` or `generated` in other Chromium browsers).
-  Links, redirects and `window.open`
-  from other sites do not auto-send, even with the secret.
-  Without this, any web page could submit prompts as you, including prompts
-  that use your ChatGPT connectors or memory.
-- The authorization is bound to the exact browser document and can be consumed
-  only once. Reloads or new navigations do not inherit it.
-- The secret is stored in this browser profile's extension storage; it is not
-  in the repository or available to webpage scripts. Since it appears in the
-  site-search URL, avoid sharing that URL in public logs or screenshots.
-- It only runs on `https://chatgpt.com/*`.
-- It submits at most once per page load, even if injected more than once. Each
-  new site search can still submit the same prompt again.
-- It retains the original search query from the approved browser navigation,
-  even when ChatGPT later strips `q` from the address bar.
-- ChatGPT's web UI can change. The script includes several send-button selectors plus an Enter-key fallback.
-- The optional Chat / Work check does not navigate to `/work` or rely on that
-  interface being available. It briefly allows the selector to render before
-  submitting, and fails closed if a visible selector cannot confirm Chat mode.
+- Every submission requires the private, locally generated secret and an allowed browser navigation: address-bar `typed` with `from_address_bar`, `keyword` or `generated`, or a native `start_page` launch with no qualifiers.
+- Website links, `window.open`, redirects, reloads, back/forward traversals and unknown transition metadata are rejected, even with the secret. The extension only authorizes `https://chatgpt.com/` with exactly one nonblank `q` and one matching `autosend`.
+- Approval belongs to one browser document, expires after 30 seconds, and can be consumed once. Later navigations cannot inherit it. The authorized query survives ChatGPT stripping `q` from the URL.
+- The stored secret is restricted to trusted extension contexts. Both generated URLs contain it, so ChatGPT can see it in the initial URL, and it may appear in browser history, sync, Raycast exports or screenshots. Keep the URLs private. This does not protect against a compromised computer, browser extension or ChatGPT origin.
+- Permissions remain `webNavigation` and `storage`; the content script runs only on `https://chatgpt.com/*`. No native helper, server, broad host permissions or extra dependencies are required.
+- The composer must contain the authorized query; an unrelated existing draft is never submitted. If a Chat / Work selector appears, the extension switches to Chat and requires confirmation of that mode before sending. If there is no selector, it sends normally.
+- ChatGPT's web UI can change. Submission waits up to 20 seconds, with multiple send-button selectors and an Enter-key fallback.
 
 ## Tests
 
-Run `node --test tests/*.test.cjs` to test authorization, malicious navigations,
-URL cleanup, delayed composer rendering, optional Chat / Work mode switching,
-and one-shot submission without a ChatGPT login.
+Run with Node.js; no dependency installation or build step is needed:
+
+```sh
+node --test tests/*.test.cjs
+node --check background.js
+node --check content.js
+node --check options.js
+```
+
+The tests cover native/Raycast navigation, existing address-bar behavior, unauthorized submissions, duplicate parameters, redirect and history replay, document-bound one-time authorization, setup copying, delayed composer rendering, mode switching and unrelated drafts. They mock Chrome APIs and DOMs; they do not prove a live ChatGPT submission. There is no separate lint, typecheck or build configuration.
+
+### Why `start_page` is allowed
+
+In [Chromium 158's macOS application controller](https://github.com/chromium/chromium/blob/158.0.8127.91/chrome/browser/app_controller_mac.mm), `application:openURLs:` routes native URL launches through `OpenStartupTabsInBrowserWithProfile` to `OpenTabsInBrowser`. The [startup implementation](https://github.com/chromium/chromium/blob/158.0.8127.91/chrome/browser/ui/startup/startup_browser_creator_impl.cc) uses `PAGE_TRANSITION_AUTO_TOPLEVEL`. Chrome's [webNavigation conversion](https://github.com/chromium/chromium/blob/158.0.8127.91/chrome/browser/extensions/api/web_navigation/web_navigation_api_helpers.cc) exposes this as `start_page`. The [documented qualifiers](https://developer.chrome.com/docs/extensions/reference/api/webNavigation#transition_types_and_qualifiers) do not include the native `FROM_API` flag. Accepting generic `link` transitions would weaken the intended boundary.
+
+### Live Chrome verification
+
+After loading or reloading the extension in your signed-in profile:
+
+1. Launch a harmless unique prompt from Raycast, such as `Reply only with: raycast test 123`. Check that it sends once after the composer becomes ready.
+2. Repeat with spaces, `&`, `?`, `#` and Unicode. Check that the entire prompt is preserved.
+3. Confirm the existing Chrome `c` site-search shortcut still sends once.
+4. Try `autosend=1` and an incorrect 32-character token. The extension must not click Send.
+5. Test a website link, `window.open`, redirects, reload and Back/Forward with the valid URL. The extension must not grant a new approval. ChatGPT itself may independently process some URL queries; the extension's authorization tests distinguish its behavior from the site's behavior.
+
+The implementation was checked against the installed Chrome 158 source and existing local navigation records. A live Raycast/ChatGPT submission was not verified because Chrome UI access was denied in the development session.

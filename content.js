@@ -276,7 +276,7 @@
     if (query) {
       run(query);
     } else {
-      console.warn("[ChatGPT Auto-Send for Chrome] Navigation was not an omnibox search; not sending.");
+      console.warn("[ChatGPT Auto-Send for Chrome] Navigation was not authorized; not sending.");
     }
   });
 })();

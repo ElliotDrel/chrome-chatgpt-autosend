@@ -22,7 +22,18 @@
   </head>
   <body>
     <h1>ChatGPT Auto-Send</h1>
-    <p>Your extension has generated a private, random secret for this browser profile. Set up your site-search shortcut once, then prompts send automatically without any approval popups.</p>
+    <p>Your extension has generated a private, random secret for this browser profile. Set up Raycast or your site-search shortcut once, then prompts send automatically without any approval popups.</p>
+    <label for="raycast-url">Your Raycast Quicklink URL</label>
+    <div class="url-row">
+      <input id="raycast-url" type="text" readonly aria-label="Raycast Quicklink URL" value="Loading…">
+      <button id="copy-raycast" type="button" disabled>Copy Raycast URL</button>
+    </div>
+    <ol>
+      <li>In Raycast, run <strong>Create Quicklink</strong> and name it <strong>Ask ChatGPT</strong>.</li>
+      <li>Paste this URL into <strong>Link</strong>. Keep <code>{argument}</code> as written.</li>
+      <li>Set <strong>Open With</strong> to <strong>Google Chrome</strong>, using the profile where you installed this extension and signed in to ChatGPT.</li>
+    </ol>
+    <p>Run your Quicklink, enter a prompt, and press Enter. The extension waits for the composer and submits once, without a confirmation popup.</p>
     <label for="search-url">Your site-search URL</label>
     <div class="url-row">
       <input id="search-url" type="text" readonly aria-label="Site-search URL" value="Loading…">
@@ -34,7 +45,7 @@
       <li>Under <strong>Site search</strong>, add or edit <strong>ChatGPT</strong> with shortcut <code>c</code>.</li>
       <li>Paste the URL above into <strong>URL with %s in place of query</strong>.</li>
     </ol>
-    <p>Now type <code>c</code> + Space, your prompt, and Enter. Only searches initiated from the address bar with this secret are allowed to auto-send.</p>
-    <p class="hint">Keep this URL private. It is stored in your browser settings and contains a secret, although the extension also independently checks the navigation source.</p>
+    <p>Now type <code>c</code> + Space, your prompt, and Enter. Address-bar searches with your private secret continue to auto-send.</p>
+    <p class="hint">Keep both URLs private. They contain your secret. The extension checks navigation metadata too: website links, redirects, reloads and history traversals are rejected. Chrome does not identify the launching application; other native apps with this URL can also launch an authorized prompt.</p>
   </body>
 </html>
