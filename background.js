@@ -73,11 +73,16 @@ chrome.webNavigation.onCommitted.addListener(async (details) => {
 
   const secrets = url.searchParams.getAll("autosend");
   const queries = url.searchParams.getAll("q");
-  if (secrets.length !== 1 || queries.length !== 1 || !queries[0].trim()) return;
+  if (secrets.length > 1 || queries.length !== 1 || !queries[0].trim()) return;
 
   try {
-    const { secret } = await getSecret();
-    if (secrets[0] !== secret) return;
+    // The browser authenticates address-bar searches. Ignore old shortcut
+    // tokens there, so plain ?q= URLs and existing c shortcuts all work.
+    // External application launches still need the private local secret.
+    if (details.transitionType === "start_page") {
+      const { secret } = await getSecret();
+      if (secrets.length !== 1 || secrets[0] !== secret) return;
+    }
     // The key identifies the *document*, not merely the tab. A subsequent
     // link/redirect in the same tab cannot consume an earlier approval.
     await chrome.storage.session.set({
@@ -126,7 +131,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       sender.url === chrome.runtime.getURL("options.html")) {
     getSecret()
       .then(({ secret }) => respond({
-        url: `https://chatgpt.com/?q=%s&autosend=${secret}`,
+        url: "https://chatgpt.com/?q=%s",
         raycastUrl: `https://chatgpt.com/?q={argument}&autosend=${secret}`
       }))
       .catch(() => respond({ error: "Could not load the setup URL. Reload this page." }));

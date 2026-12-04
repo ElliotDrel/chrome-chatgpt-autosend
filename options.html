@@ -22,7 +22,7 @@
   </head>
   <body>
     <h1>ChatGPT Auto-Send</h1>
-    <p>Your extension has generated a private, random secret for this browser profile. Set up Raycast or your site-search shortcut once, then prompts send automatically without any approval popups.</p>
+    <p>Your extension has generated a private, random secret for this browser profile. Raycast uses this private secret; Chrome address-bar searches need no token. Set up either shortcut once, then prompts send automatically without approval popups.</p>
     <label for="raycast-url">Your Raycast Quicklink URL</label>
     <div class="url-row">
       <input id="raycast-url" type="text" readonly aria-label="Raycast Quicklink URL" value="Loading…">
@@ -45,7 +45,7 @@
       <li>Under <strong>Site search</strong>, add or edit <strong>ChatGPT</strong> with shortcut <code>c</code>.</li>
       <li>Paste the URL above into <strong>URL with %s in place of query</strong>.</li>
     </ol>
-    <p>Now type <code>c</code> + Space, your prompt, and Enter. Address-bar searches with your private secret continue to auto-send.</p>
-    <p class="hint">Keep both URLs private. They contain your secret. The extension checks navigation metadata too: website links, redirects, reloads and history traversals are rejected. Chrome does not identify the launching application; other native apps with this URL can also launch an authorized prompt.</p>
+    <p>Now type <code>c</code> + Space, your prompt, and Enter. All direct ChatGPT address-bar searches auto-send, including existing shortcuts with old autosend values.</p>
+    <p class="hint">Keep the Raycast URL private. It contains your secret. The extension checks navigation metadata too: website links, redirects, reloads and history traversals are rejected. Chrome does not identify the launching application; other native apps with this URL can also launch an authorized prompt.</p>
   </body>
 </html>

@@ -5,9 +5,9 @@
   // transferring its contents into the composer.
   const url = new URL(window.location.href);
 
-  // The background worker owns the secret and checks the browser's navigation
-  // metadata. The content script never reads the secret or trusts the URL alone.
-  if (!/^[0-9a-f]{32}$/.test(url.searchParams.get("autosend") || "")) return;
+  // Only the worker can authorize a send. Address-bar searches need no token;
+  // native launches require the secret. Ask even if ChatGPT has stripped q.
+  if (url.pathname !== "/") return;
   const queryAtStart = url.searchParams.get("q")?.trim() || "";
 
   // A second injection into the same document must not submit again. Unlike

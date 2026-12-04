@@ -115,7 +115,7 @@ test("generates a 128-bit secret automatically and opens one-time setup", async 
   assert.equal(worker.getLocalAccessLevel(), "TRUSTED_CONTEXTS");
 
   const setup = await worker.getSetupUrl();
-  assert.equal(setup.url, `https://chatgpt.com/?q=%s&autosend=${worker.getSecret()}`);
+  assert.equal(setup.url, "https://chatgpt.com/?q=%s");
   assert.equal(setup.raycastUrl, `https://chatgpt.com/?q={argument}&autosend=${worker.getSecret()}`);
 });
 
@@ -187,10 +187,8 @@ test("rejects links, redirects, reloads and non-omnibox navigations even with th
   }
 });
 
-test("rejects missing or incorrect secrets, blank queries and duplicate parameters", async () => {
+test("rejects blank queries, duplicate parameters and unsupported destinations", async () => {
   const cases = [
-    { token: "1" },
-    { token: "12345678901234567890123456789012" },
     { q: "   " },
     { url: `https://chatgpt.com/?q=hello&autosend=${SECRET}&autosend=${SECRET}` },
     { url: `https://chatgpt.com/?q=hello&q=override&autosend=${SECRET}` },
@@ -336,4 +334,35 @@ test("native approval handles the content-script race and parallel consumption",
     worker.message({ documentId: "next-launch" })
   ]);
   assert.equal(replies.filter((reply) => reply.approved).length, 1);
+});
+
+test("all direct address-bar searches work with plain URLs and old shortcut tokens", async () => {
+  for (const transitionType of ["typed", "keyword", "generated"]) {
+    for (const suffix of ["", "&autosend=1", "&autosend=old-token", `&autosend=${"0".repeat(32)}`]) {
+      const worker = makeWorker();
+      await worker.nav({
+        transitionType,
+        transitionQualifiers: transitionType === "typed" ? ["from_address_bar"] : [],
+        url: `https://chatgpt.com/?q=hello%20from%20c${suffix}`
+      });
+      const reply = await worker.message();
+      assert.equal(reply.approved, true, `${transitionType} ${suffix}`);
+      assert.equal(reply.query, "hello from c");
+      assert.equal((await worker.message()).approved, false);
+    }
+  }
+});
+
+test("tokenless searches from websites, redirects and history never auto-send", async () => {
+  const url = "https://chatgpt.com/?q=unauthorized";
+  for (const transitionType of ["link", "reload", "form_submit", "auto_bookmark", "start_page", "typed"]) {
+    const worker = makeWorker();
+    await worker.nav({ transitionType, url });
+    assert.equal((await worker.message()).approved, false, transitionType);
+  }
+  for (const qualifier of ["client_redirect", "server_redirect", "forward_back"]) {
+    const worker = makeWorker();
+    await worker.nav({ transitionQualifiers: [qualifier], url });
+    assert.equal((await worker.message()).approved, false, qualifier);
+  }
 });

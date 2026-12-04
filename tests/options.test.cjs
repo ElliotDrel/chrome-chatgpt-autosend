@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const source = readFileSync(join(__dirname, "..", "options.js"), "utf8");
 const SECRET = "abcdef0123456789abcdef0123456789";
 const setup = {
-  url: `https://chatgpt.com/?q=%s&autosend=${SECRET}`,
+  url: "https://chatgpt.com/?q=%s",
   raycastUrl: `https://chatgpt.com/?q={argument}&autosend=${SECRET}`
 };
 
@@ -34,7 +34,7 @@ async function makeSetup({ reply = setup, clipboardFails = false } = {}) {
   return { fields, copied };
 }
 
-test("setup copies distinct Raycast and address-bar templates with the private secret", async () => {
+test("setup copies a private Raycast template and a tokenless address-bar template", async () => {
   const { fields, copied } = await makeSetup();
   assert.equal(fields.get("#copy-raycast").disabled, false);
   assert.equal(fields.get("#copy").disabled, false);

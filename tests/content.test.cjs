@@ -188,14 +188,14 @@ test("recognizes the newer Send aria-label", async () => {
   assert.deepEqual(page.sends.map((send) => send.text), ["new ui"]);
 });
 
-test("never sends without the autosend flag", async () => {
+test("sends a tokenless address-bar query only after worker authorization", async () => {
   const page = makePage({
     url: "https://chatgpt.com/?q=hi",
     prefill: "hi"
   });
   page.execute();
   await page.settle();
-  assert.equal(page.sends.length, 0);
+  assert.deepEqual(page.sends.map((send) => send.text), ["hi"]);
 });
 
 test("never submits an empty composer if q is gone", async () => {
@@ -224,17 +224,18 @@ test("repeated injection into one document cannot duplicate a send", async () =>
   assert.deepEqual(page.sends.map((send) => send.text), ["hello"]);
 });
 
-test("old autosend=1 no longer sends", async () => {
+test("old autosend=1 address-bar shortcut sends when the worker approves", async () => {
   const page = makePage({ url: "https://chatgpt.com/?q=hi&autosend=1", prefill: "hi" });
   page.execute();
   await page.settle();
-  assert.equal(page.sends.length, 0);
+  assert.deepEqual(page.sends.map((send) => send.text), ["hi"]);
 });
 
-test("malformed autosend values do not trigger an approval request", async () => {
+test("an outdated shortcut token does not bypass worker denial", async () => {
   const page = makePage({
     url: "https://chatgpt.com/?q=hi&autosend=short",
-    prefill: "hi"
+    prefill: "hi",
+    approved: false
   });
   page.execute();
   await page.settle();
@@ -353,4 +354,31 @@ test("ignores unrelated Chat / Work controls outside the page header", async () 
   await page.settle();
   assert.equal(page.chatClicks.length, 0);
   assert.equal(page.sends.length, 1);
+});
+
+test("a website's tokenless query cannot send without worker approval", async () => {
+  const page = makePage({ url: "https://chatgpt.com/?q=hi", prefill: "hi", approved: false });
+  page.execute();
+  await page.settle();
+  assert.equal(page.sends.length, 0);
+});
+
+test("ordinary ChatGPT home visits cannot send an existing draft", async () => {
+  const page = makePage({ url: "https://chatgpt.com/", prefill: "old draft", approved: false });
+  page.execute();
+  await page.settle();
+  assert.equal(page.sends.length, 0);
+});
+
+test("tokenless authorized searches still work after q cleanup and delayed rendering", async () => {
+  const page = makePage({
+    url: "https://chatgpt.com/",
+    prefill: "from c",
+    composerAt: 3000,
+    approvedQuery: "from c"
+  });
+  page.execute();
+  page.execute();
+  await page.settle();
+  assert.deepEqual(page.sends.map((send) => send.text), ["from c"]);
 });

@@ -13,9 +13,9 @@ Submit prompts from Raycast Quicklinks or Chrome custom site-search shortcuts us
    Or download and extract [the ZIP](https://github.com/ElliotDrel/chrome-chatgpt-autosend/archive/refs/heads/main.zip).
 2. In the Chrome profile where you are signed in to ChatGPT, open `chrome://extensions`.
 3. Turn on **Developer mode**, click **Load unpacked**, and select the `chrome-chatgpt-autosend` folder containing `manifest.json`.
-4. Setup opens automatically with separate **Raycast Quicklink** and **site-search** URLs. Both contain a cryptographically random 128-bit secret generated for this installation. No source editing or API key is required.
+4. Setup opens automatically with separate **Raycast Quicklink** and **site-search** URLs. The Raycast URL contains a cryptographically random 128-bit secret generated for this installation. Chrome address-bar searches do not require a token. No source editing or API key is required.
 
-Reopen Setup through **Details → Extension options**. To update, run `git pull --ff-only` in the extension folder and click **Reload** on `chrome://extensions`. Reloading the same installation preserves its secret. Clearing extension storage or reinstalling generates a new secret; copy both URLs again afterward. Old `autosend=1` URLs are intentionally rejected.
+Reopen Setup through **Details → Extension options**. To update, run `git pull --ff-only` in the extension folder and click **Reload** on `chrome://extensions`. Reloading the same installation preserves its secret. Clearing extension storage or reinstalling generates a new secret; copy the Raycast URL again afterward. Old `autosend=1` URLs are rejected for external launches; existing address-bar shortcuts continue to work.
 
 ## Configure Raycast
 
@@ -42,16 +42,16 @@ Open `chrome://settings/searchEngines`. Under **Site search**, add or edit:
 
 - **Name:** `ChatGPT`
 - **Shortcut:** `c`
-- **URL with %s in place of query:** the **site-search** URL copied from Setup, containing `%s` instead of `{argument}`.
+- **URL with %s in place of query:** `https://chatgpt.com/?q=%s` (also available through **Copy URL** in Setup).
 
-Then type `c` + Space or Tab, your prompt, and Enter. The same workflow continues to work in Dia with its equivalent extension and search settings.
+Then type `c` + Space or Tab, your prompt, and Enter. All direct address-bar searches to `https://chatgpt.com/?q=...` auto-send, including older shortcuts with `autosend=1` or a stale secret. The same workflow continues to work in Dia with its equivalent extension and search settings.
 
 ## Authorization and submission
 
-- Every submission requires the private, locally generated secret and an allowed browser navigation: address-bar `typed` with `from_address_bar`, `keyword` or `generated`, or a native `start_page` launch with no qualifiers.
-- Website links, `window.open`, redirects, reloads, back/forward traversals and unknown transition metadata are rejected, even with the secret. The extension only authorizes `https://chatgpt.com/` with exactly one nonblank `q` and one matching `autosend`.
+- Every submission requires an allowed browser navigation: address-bar `typed` with `from_address_bar`, `keyword` or `generated`, or a native `start_page` launch with no qualifiers. Browser metadata authorizes address-bar searches, so their `autosend` value is ignored. Native launches such as Raycast additionally require the private, locally generated secret.
+- Website links, `window.open`, redirects, reloads, back/forward traversals and unknown transition metadata are rejected, even with the secret. The extension only authorizes `https://chatgpt.com/` with exactly one nonblank `q` and no duplicate `autosend` parameters. Native launches require one matching `autosend`.
 - Approval belongs to one browser document, expires after 30 seconds, and can be consumed once. Later navigations cannot inherit it. The authorized query survives ChatGPT stripping `q` from the URL.
-- The stored secret is restricted to trusted extension contexts. Both generated URLs contain it, so ChatGPT can see it in the initial URL, and it may appear in browser history, sync, Raycast exports or screenshots. Keep the URLs private. This does not protect against a compromised computer, browser extension or ChatGPT origin.
+- The stored secret is restricted to trusted extension contexts. The generated Raycast URL contains it, so ChatGPT can see it in the initial URL, and it may appear in browser history, sync, Raycast exports or screenshots. Keep the URLs private. This does not protect against a compromised computer, browser extension or ChatGPT origin.
 - Permissions remain `webNavigation` and `storage`; the content script runs only on `https://chatgpt.com/*`. No native helper, server, broad host permissions or extra dependencies are required.
 - The composer must contain the authorized query; an unrelated existing draft is never submitted. If a Chat / Work selector appears, the extension switches to Chat and requires confirmation of that mode before sending. If there is no selector, it sends normally.
 - ChatGPT's web UI can change. Submission waits up to 20 seconds, with multiple send-button selectors and an Enter-key fallback.
@@ -80,7 +80,7 @@ After loading or reloading the extension in your signed-in profile:
 1. Launch a harmless unique prompt from Raycast, such as `Reply only with: raycast test 123`. Check that it sends once after the composer becomes ready.
 2. Repeat with spaces, `&`, `?`, `#` and Unicode. Check that the entire prompt is preserved.
 3. Confirm the existing Chrome `c` site-search shortcut still sends once.
-4. Try `autosend=1` and an incorrect 32-character token. The extension must not click Send.
+4. From Raycast, try `autosend=1` and an incorrect 32-character token. The extension must not click Send.
 5. Test a website link, `window.open`, redirects, reload and Back/Forward with the valid URL. The extension must not grant a new approval. ChatGPT itself may independently process some URL queries; the extension's authorization tests distinguish its behavior from the site's behavior.
 
 The implementation was checked against the installed Chrome 158 source and existing local navigation records. A live Raycast/ChatGPT submission was not verified because Chrome UI access was denied in the development session.
