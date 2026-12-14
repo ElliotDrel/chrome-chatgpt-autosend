@@ -285,10 +285,8 @@
     "storage-error": "The background worker could not read navigation approval. Reload the extension and retry."
   };
 
-  // Chrome keeps every content-script warning in the extension's Errors view,
-  // undated, until cleared. Reserve it for refusals that need a fix. A blocked
-  // link, reload or history navigation is the policy working, so it goes only
-  // to the tab's DevTools console.
+  // Chrome's Errors view keeps every warning, undated. Warn only for refusals
+  // that need a fix; expected ones go to the tab's console via console.info.
   function warn(message, log = console.warn) {
     log(`[ChatGPT Auto-Send for Chrome] ${message} Prompt was NOT sent.`);
   }
